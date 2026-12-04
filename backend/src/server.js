@@ -264,7 +264,7 @@ app.put("/api/v1/admin/config", requireAdmin, requireCentral, async (req, res) =
 app.get("/api/v1/admin/stations", requireAdmin, async (req, res) => {
   if (!pool) return res.status(503).json({ error: "Banco de dados não configurado." });
   try {
-    const result = req.admin.role === "central" ? await pool.query("SELECT id, name, latitude, longitude, radius_meters, active FROM stations ORDER BY name") : await pool.query("SELECT id, name, latitude, longitude, radius_meters, active FROM stations WHERE id=ANY($1::text[]) ORDER BY name", [req.admin.stationIds]);
+    const result = req.admin.role === "central" ? await pool.query("SELECT id, name, latitude, longitude, radius_meters, active FROM stations WHERE organization_id=$1 ORDER BY name", [req.admin.organizationId]) : await pool.query("SELECT id, name, latitude, longitude, radius_meters, active FROM stations WHERE organization_id=$1 AND id=ANY($2::text[]) ORDER BY name", [req.admin.organizationId, req.admin.stationIds]);
     return res.json({ stations: result.rows });
   } catch (error) {
     console.error("[GeoPass admin] stations read:", error);
