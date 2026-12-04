@@ -70,8 +70,8 @@ function registerCustomerPaymentRoutes(app,pool,bcrypt) {
       const methodsData=await methodsResponse.json();
       if(!methodsResponse.ok||!Array.isArray(methodsData))
         throw new Error("Não foi possível consultar os meios de pagamento do Mercado Pago.");
-      const excludedMethods=methodsData.filter(method=>method.id!=="pix").map(method=>({id:method.id}));
-      const excludedTypes=[...new Set(methodsData.map(method=>method.payment_type_id).filter(type=>type&&type!=="bank_transfer"))].map(id=>({id}));
+      const excludedMethods=methodsData.filter(method=>method.id!=="pix"&&method.id!=="account_money").map(method=>({id:method.id}));
+      const excludedTypes=[...new Set(methodsData.map(method=>method.payment_type_id).filter(type=>type&&type!=="bank_transfer"&&type!=="account_money"))].map(id=>({id}));
       const preference={
         items:[{id:"geopass-wallet-credit",title:"Recarga GeoPass via Pix",quantity:1,currency_id:"BRL",unit_price:amountCents/100}],
         external_reference:String(paymentId),
