@@ -373,7 +373,7 @@ app.post("/api/v1/admin/manual-releases", requireAdmin, async (req, res) => {
   } finally { client.release(); }
 });
 
-app.get("/api/v1/admin/events", requireAdmin, async (_req, res) => {
+app.get("/api/v1/admin/events", requireAdmin, async (req, res) => {
   if (!pool) return res.status(503).json({ error: "Banco de dados não configurado." });
   try {
     const result = await pool.query(
@@ -385,7 +385,8 @@ app.get("/api/v1/admin/events", requireAdmin, async (_req, res) => {
        JOIN devices d ON d.id=e.device_id
        JOIN users u ON u.id=d.user_id
        LEFT JOIN wallets w ON w.user_id=u.id
-       ORDER BY e.created_at DESC LIMIT 100`
+       WHERE ($1::boolean OR e.station_id=ANY($2::text[]))
+       ORDER BY e.created_at DESC LIMIT 100`, [req.admin.role === "central", req.admin.stationIds]
     );
     return res.json({ events: result.rows });
   } catch (error) {
