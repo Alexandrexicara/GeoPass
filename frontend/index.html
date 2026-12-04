@@ -44,7 +44,7 @@ button{border:0;border-radius:11px;padding:13px 17px;font-weight:850;font-size:1
       <div class="field wide"><label for="model">Modelo do celular</label><input id="model" autocomplete="off" placeholder="Digite o modelo, ex.: Moto G22" required><span class="hint">Digite o modelo; o fabricante e o sistema serão preenchidos automaticamente quando identificados.</span></div>
       <div class="field"><label for="manufacturer">Fabricante</label><input id="manufacturer" placeholder="Automático" readonly required></div>
       <div class="field"><label for="platform">Sistema operacional</label><input id="platform" readonly></div>
-      <div class="field wide"><label for="osVersion">Versão do sistema</label><input id="osVersion" placeholder="Detectada pelo celular" readonly><span class="hint">Preenchida quando o navegador disponibilizar essa informação.</span></div>
+      <div class="field wide"><label for="osVersion">Versão do sistema (automática)</label><input id="osVersion" value="Identificando o sistema do aparelho..." readonly><span class="hint">O GeoPass tenta identificar essa informação. O cliente não precisa digitar nada aqui.</span></div>
       <div class="field wide"><label for="deviceLabel">Nome para identificar este aparelho</label><input id="deviceLabel" placeholder="Ex.: Meu celular principal"></div>
       <div class="field wide"><span class="hint">Identificador técnico do aparelho</span><input id="deviceId" readonly><span class="hint">Gerado automaticamente e vinculado a este cadastro. Não é IMEI nem número de telefone.</span></div>
     </div></section>
@@ -66,9 +66,27 @@ const ua = navigator.userAgent;
 const platform = /Android/i.test(ua) ? "Android" : /iPhone|iPad|iPod/i.test(ua) ? "iOS" : navigator.platform || "Desconhecido";
 $("platform").value = platform;
 function osVersionFromBrowser() {
-  const a = ua.match(/Android\\s([0-9.]+)/i);
-  const i = ua.match(/(?:CPU iPhone OS|CPU OS)\\s([0-9_]+)/i);
+  const a = ua.match(/Android\s([0-9.]+)/i);
+  const i = ua.match(/(?:CPU iPhone OS|CPU OS)\s([0-9_]+)/i);
   return a ? "Android " + a[1] : i ? "iOS " + i[1].replace(/_/g, ".") : "";
+}
+async function detectDeviceSystem() {
+  let version = osVersionFromBrowser();
+  try {
+    if (navigator.userAgentData?.getHighEntropyValues) {
+      const info = await navigator.userAgentData.getHighEntropyValues(["platformVersion", "model"]);
+      const detectedPlatform = info.platform || platform;
+      if (info.platformVersion && /^Android$/i.test(detectedPlatform)) {
+        const major = String(info.platformVersion).split(".")[0];
+        if (major && major !== "0") version = "Android " + major;
+      }
+      if (info.model && !$("model").value) {
+        $("model").value = info.model;
+        $("manufacturer").value = brandFromModel(info.model) || "";
+      }
+    }
+  } catch (_) {}
+  $("osVersion").value = version || (platform === "Android" ? "Android (versão não fornecida pelo navegador)" : platform === "iOS" ? "iOS (versão não fornecida pelo navegador)" : platform + " (versão não identificada)");
 }
 function brandFromModel(value) {
   const v = String(value || "").toLowerCase();
@@ -83,7 +101,7 @@ function brandFromModel(value) {
   if (/pixel/.test(v)) return "Google";
   return "";
 }
-$("osVersion").value = osVersionFromBrowser();
+detectDeviceSystem();
 $("model").addEventListener("input", () => {
   const brand = brandFromModel($("model").value);
   $("manufacturer").value = brand;
@@ -94,7 +112,7 @@ $("model").addEventListener("input", () => {
   } else {
     $("platform").value = platform;
   }
-  $("osVersion").value = osVersionFromBrowser();
+  detectDeviceSystem();
 });
 let deviceId = localStorage.getItem("geopass_device_id");
 if (!deviceId) { deviceId = crypto.randomUUID(); localStorage.setItem("geopass_device_id", deviceId); }
