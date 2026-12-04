@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#07110d">
+<title>GeoPass | Cadastro</title>
+<style>
+:root{color-scheme:dark;--bg:#07110d;--panel:#101d17;--line:#26392e;--muted:#9aafa1;--green:#54f28b;--orange:#ff9b45}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#153523 0,transparent 36%),var(--bg);color:#f2f8f3;font:15px/1.5 system-ui,Segoe UI,Arial}
+main{max-width:900px;margin:38px auto;padding:0 18px 48px}.brand{font-size:13px;letter-spacing:.2em;color:var(--green);font-weight:800}.intro h1{font-size:clamp(30px,5vw,44px);margin:8px 0}.intro p{color:var(--muted);max-width:680px;margin:0 0 24px}
+form{background:rgba(16,29,23,.96);border:1px solid var(--line);border-radius:20px;padding:clamp(18px,4vw,32px);box-shadow:0 20px 70px #0005}
+section{border-top:1px solid var(--line);padding-top:20px;margin-top:22px}section:first-child{border:0;padding:0;margin:0}h2{font-size:17px;margin:0 0 14px;color:var(--green)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.field{display:flex;flex-direction:column;gap:6px}.wide{grid-column:1/-1}label{font-size:13px;color:#c5d4c9}input{width:100%;background:#09140e;border:1px solid #304538;border-radius:10px;padding:13px;color:white;font:inherit;outline:none}input:focus{border-color:var(--green);box-shadow:0 0 0 3px #54f28b20}.hint{font-size:12px;color:var(--muted)}
+.location{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#09140e;border:1px solid var(--line);padding:14px;border-radius:12px}.location-status{font-size:13px;color:var(--muted);flex:1;min-width:190px}
+button{border:0;border-radius:11px;padding:13px 18px;font-weight:800;font-size:14px;cursor:pointer}.secondary{background:#24392c;color:#eaffef}.primary{width:100%;background:var(--green);color:#06200e;margin-top:20px}.consent{display:flex;gap:10px;align-items:flex-start;margin-top:18px;color:var(--muted);font-size:12px}.consent input{width:auto;margin-top:3px}
+.notice{margin-top:16px;padding:12px;border-radius:10px;background:#17291e;color:#b9cdbf;font-size:12px}.result{margin-top:16px;padding:14px;border-radius:10px;display:none;white-space:pre-wrap}.result.ok{display:block;background:#12351f;color:#aaffc1}.result.err{display:block;background:#3a1b1b;color:#ffc0c0}
+@media(max-width:620px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}main{margin-top:24px}}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">GEOPASS</div>
+  <div class="intro"><h1>Cadastro do passageiro</h1><p>Cadastre seus dados e vincule o celular que será usado para reconhecimento por localização e consulta da carteira GeoPass.</p></div>
+  <form id="signup">
+    <section><h2>1. Dados do cliente</h2><div class="grid">
+      <div class="field wide"><label for="fullName">Nome completo</label><input id="fullName" autocomplete="name" required></div>
+      <div class="field"><label for="cpf">CPF</label><input id="cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" required></div>
+      <div class="field"><label for="phone">Telefone / WhatsApp</label><input id="phone" autocomplete="tel" inputmode="tel" required></div>
+      <div class="field wide"><label for="email">E-mail</label><input id="email" type="email" autocomplete="email" required></div>
+      <div class="field wide"><label for="password">Senha (mínimo 8 caracteres)</label><input id="password" type="password" minlength="8" autocomplete="new-password" required></div>
+    </div></section>
+    <section><h2>2. Aparelho que será reconhecido</h2><div class="grid">
+      <div class="field"><label for="manufacturer">Fabricante</label><input id="manufacturer" placeholder="Ex.: Motorola, Samsung, Apple" required></div>
+      <div class="field"><label for="model">Modelo do celular</label><input id="model" placeholder="Ex.: Moto G22, Galaxy A54" required></div>
+      <div class="field"><label for="platform">Sistema operacional</label><input id="platform" readonly></div>
+      <div class="field"><label for="osVersion">Versão do sistema</label><input id="osVersion" placeholder="Ex.: Android 14 / iOS 18" required></div>
+      <div class="field wide"><label for="deviceLabel">Nome para identificar este aparelho</label><input id="deviceLabel" placeholder="Ex.: Meu celular principal"></div>
+      <div class="field wide"><span class="hint">Identificador técnico do aparelho</span><input id="deviceId" readonly><span class="hint">Gerado automaticamente e vinculado a este cadastro. Não é IMEI nem número de telefone.</span></div>
+    </div></section>
+    <section><h2>3. Localização do aparelho</h2>
+      <div class="location"><button type="button" class="secondary" id="getLocation">Capturar localização atual</button><div class="location-status" id="locationStatus">Aguardando autorização de localização do celular.</div></div>
+      <p class="hint">A localização será registrada com latitude, longitude, precisão e horário. Para reconhecimento contínuo com a tela bloqueada, a próxima etapa será o aplicativo móvel nativo; esta página valida o cadastro e a primeira captura.</p>
+    </section>
+    <div class="notice">O IP será recebido automaticamente pelo servidor como dado técnico complementar. Ele não substitui o GPS e não determina a posição exata. O GeoPass não solicita IMEI, senha do aparelho ou dados biométricos.</div>
+    <label class="consent"><input id="consent" type="checkbox" required><span>Autorizo o tratamento dos dados informados e da localização para cadastro, segurança, reconhecimento e operação do GeoPass, conforme a política de privacidade do serviço.</span></label>
+    <button class="primary" id="submitBtn" type="submit">Criar cadastro e vincular aparelho</button>
+    <div id="result" class="result" role="status"></div>
+  </form>
+</main>
+<script>
+const API_BASE = window.GEOPASS_API_URL || "";
+const $ = (id) => document.getElementById(id);
+const ua = navigator.userAgent;
+const platform = /Android/i.test(ua) ? "Android" : /iPhone|iPad|iPod/i.test(ua) ? "iOS" : navigator.platform || "Desconhecido";
+$("platform").value = platform;
+let deviceId = localStorage.getItem("geopass_device_id");
+if (!deviceId) { deviceId = crypto.randomUUID(); localStorage.setItem("geopass_device_id", deviceId); }
+$("deviceId").value = deviceId;
+let capturedLocation = null;
+$("getLocation").addEventListener("click", () => {
+  if (!navigator.geolocation) { $("locationStatus").textContent = "Este navegador não oferece geolocalização."; return; }
+  $("locationStatus").textContent = "Obtendo localização...";
+  navigator.geolocation.getCurrentPosition((p) => {
+    capturedLocation = { latitude:p.coords.latitude, longitude:p.coords.longitude, accuracyMeters:p.coords.accuracy, locationTimestamp:new Date(p.timestamp).toISOString() };
+    $("locationStatus").textContent = "Localização capturada • precisão aproximada de " + Math.round(p.coords.accuracy) + " metros.";
+  }, (e) => { $("locationStatus").textContent = "Não foi possível capturar: " + e.message; }, {enableHighAccuracy:true, timeout:15000, maximumAge:0});
+});
+$("cpf").addEventListener("input", e => {
+  let v=e.target.value.replace(/\D/g,"").slice(0,11);
+  if(v.length>9)v=v.replace(/(\d{3})(\d{3})(\d{3})(\d{1,2})/,"$1.$2.$3-$4");
+  else if(v.length>6)v=v.replace(/(\d{3})(\d{3})(\d{1,3})/,"$1.$2.$3");
+  else if(v.length>3)v=v.replace(/(\d{3})(\d{1,3})/,"$1.$2");
+  e.target.value=v;
+});
+$("signup").addEventListener("submit", async e => {
+  e.preventDefault();
+  const result=$("result"), btn=$("submitBtn");
+  result.className="result"; result.style.display="block"; result.textContent="Enviando cadastro...";
+  btn.disabled=true;
+  try {
+    const payload={
+      fullName:$("fullName").value, cpf:$("cpf").value, email:$("email").value,
+      phone:$("phone").value, password:$("password").value, deviceId,
+      deviceLabel:$("deviceLabel").value, manufacturer:$("manufacturer").value,
+      model:$("model").value, platform, osVersion:$("osVersion").value,
+      ...(capturedLocation || {})
+    };
+    const response=await fetch(API_BASE+"/api/v1/register",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+    const data=await response.json();
+    if(!response.ok) throw new Error(data.error || "Falha no cadastro.");
+    result.className="result ok"; result.textContent="Cadastro criado e aparelho vinculado!\n"+(data.locationRegistered?"Localização inicial registrada.":"Cadastro concluído; localização inicial ainda não foi capturada.")+"\nCarteira criada sem créditos. Faça uma recarga para habilitar autorizações.";
+    $("signup").reset(); $("platform").value=platform; $("deviceId").value=deviceId; capturedLocation=null;
+  } catch(err) { result.className="result err"; result.textContent=err.message; }
+  finally { btn.disabled=false; }
+});
+</script>
+</body>
+</html>
