@@ -224,9 +224,9 @@ app.post("/api/v1/location-events", async (req, res) => {
 app.get("/api/v1/admin/config", requireAdmin, requireCentral, async (_req, res) => {
   if (!pool) return res.status(503).json({ error: "Banco de dados não configurado." });
   try {
-    const result = await pool.query("SELECT config_key, config_value FROM geopass_admin_config");
+    const result = await pool.query("SELECT config_key, config_value FROM geopass_admin_config WHERE organization_id=$1", [req.admin.organizationId]);
     const config = Object.fromEntries(result.rows.map(row => [row.config_key, row.config_value]));
-    const count = await pool.query("SELECT COUNT(*)::int AS count FROM stations");
+    const count = await pool.query("SELECT COUNT(*)::int AS count FROM stations WHERE organization_id=$1", [req.admin.organizationId]);
     return res.json({ config, stationCount: count.rows[0].count });
   } catch (error) {
     console.error("[GeoPass admin] config read:", error);
