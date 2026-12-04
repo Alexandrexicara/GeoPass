@@ -154,14 +154,30 @@ app.post("/api/v1/location-events", async (req, res) => {
 
     const wallet = walletResult.rows[0];
     const station = stationResult.rows[0];
-    const decision = evaluateLocationEvent({
-      latitude,
-      longitude,
-      accuracyMeters,
-      source,
-      station,
-      balanceCents: wallet ? Number(wallet.balance_cents) : 0
-    });
+    const releaseResult = await pool.query(
+      `UPDATE geopass_manual_releases
+       SET status = 'USED', used_at = NOW()
+       WHERE id = (
+         SELECT id FROM geopass_manual_releases
+         WHERE device_id = $1 AND station_id = $2 AND status = 'ACTIVE'
+           AND expires_at > NOW()
+         ORDER BY created_at DESC
+         LIMIT 1
+         FOR UPDATE SKIP LOCKED
+       )
+       RETURNING id`,
+      [deviceId, stationId]
+    );
+    const decision = releaseResult.rowCount
+      ? { status: "GREEN", reason: "MANUAL_ADMIN_RELEASE", distanceMeters: null }
+      : evaluateLocationEvent({
+          latitude,
+          longitude,
+          accuracyMeters,
+          source,
+          station,
+          balanceCents: wallet ? Number(wallet.balance_cents) : 0
+        });
 
     await pool.query(
       `INSERT INTO authorization_events
@@ -283,13 +299,96 @@ app.post("/api/v1/admin/stations", requireAdmin, async (req, res) => {
   }
 });
 
+
+app.get("/api/v1/admin/users/search", requireAdmin, async (req, res) => {
+  if (!pool) return res.status(503).json({ error: "Banco de dados não configurado." });
+  const term = String(req.query.q || "").trim();
+  if (term.length < 3) return res.status(400).json({ error: "Informe CPF, e-mail, telefone ou ID do aparelho (mínimo 3 caracteres)." });
+  const digits = term.replace(/\\D/g, "");
+  try {
+    const result = await pool.query(
+      `SELECT u.id AS user_id, u.full_name, u.cpf, u.email, u.phone,
+              COALESCE(w.balance_cents, 0)::bigint AS balance_cents,
+              d.id AS device_id, d.device_label, d.manufacturer, d.model, d.platform, d.active AS device_active
+       FROM users u
+       LEFT JOIN wallets w ON w.user_id = u.id
+       LEFT JOIN devices d ON d.user_id = u.id
+       WHERE u.cpf = $1 OR LOWER(u.email) = LOWER($2)
+          OR regexp_replace(COALESCE(u.phone,''), '\\D', '', 'g') = $3
+          OR d.id = $4
+       ORDER BY u.created_at DESC LIMIT 20`,
+      [digits, term, digits, term]
+    );
+    return res.json({ users: result.rows });
+  } catch (error) {
+    console.error("[GeoPass admin] user search:", error);
+    return res.status(500).json({ error: "Falha ao consultar cadastro e carteira." });
+  }
+});
+
+app.post("/api/v1/admin/manual-releases", requireAdmin, async (req, res) => {
+  if (!pool) return res.status(503).json({ error: "Banco de dados não configurado." });
+  const { userId, deviceId, stationId, reason } = req.body || {};
+  const explanation = String(reason || "").trim();
+  if (!userId || !deviceId || !stationId || explanation.length < 8) {
+    return res.status(400).json({ error: "Selecione usuário, aparelho e estação e informe o motivo da liberação (mínimo 8 caracteres)." });
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const check = await client.query(
+      `SELECT u.id, d.id AS device_id, w.balance_cents
+       FROM users u JOIN devices d ON d.user_id=u.id
+       JOIN wallets w ON w.user_id=u.id
+       JOIN stations s ON s.id=$3 AND s.active=TRUE
+       WHERE u.id=$1 AND d.id=$2 AND d.active=TRUE
+       FOR UPDATE OF w`,
+      [userId, deviceId, stationId]
+    );
+    if (!check.rowCount) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: "Usuário, aparelho ou estação ativa não encontrados." });
+    }
+    const verifiedBalance = Number(check.rows[0].balance_cents);
+    if (verifiedBalance <= 0) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ error: "A carteira consultada no servidor está sem saldo. A liberação manual não foi criada." });
+    }
+    const release = await client.query(
+      `INSERT INTO geopass_manual_releases
+       (user_id, device_id, station_id, reason, balance_verified_cents, expires_at, created_by)
+       VALUES ($1,$2,$3,$4,$5,NOW() + INTERVAL '5 minutes','admin-key')
+       RETURNING id, expires_at`,
+      [userId, deviceId, stationId, explanation, verifiedBalance]
+    );
+    await client.query("COMMIT");
+    return res.status(201).json({
+      ok: true,
+      releaseId: release.rows[0].id,
+      balanceVerifiedCents: verifiedBalance,
+      expiresAt: release.rows[0].expires_at,
+      message: "Liberação excepcional criada. É válida por 5 minutos e para uma única passagem/localização do aparelho nesta estação."
+    });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    console.error("[GeoPass admin] manual release:", error);
+    return res.status(500).json({ error: "Não foi possível criar a liberação excepcional." });
+  } finally { client.release(); }
+});
+
 app.get("/api/v1/admin/events", requireAdmin, async (_req, res) => {
   if (!pool) return res.status(503).json({ error: "Banco de dados não configurado." });
   try {
     const result = await pool.query(
-      `SELECT e.created_at, s.name AS station_name, e.decision, e.reason
-       FROM authorization_events e JOIN stations s ON s.id=e.station_id
-       ORDER BY e.created_at DESC LIMIT 50`
+      `SELECT e.id, e.created_at, s.name AS station_name, e.decision, e.reason,
+              u.full_name, u.cpf, u.phone, d.id AS device_id,
+              COALESCE(w.balance_cents, 0)::bigint AS balance_cents
+       FROM authorization_events e
+       JOIN stations s ON s.id=e.station_id
+       JOIN devices d ON d.id=e.device_id
+       JOIN users u ON u.id=d.user_id
+       LEFT JOIN wallets w ON w.user_id=u.id
+       ORDER BY e.created_at DESC LIMIT 100`
     );
     return res.json({ events: result.rows });
   } catch (error) {
