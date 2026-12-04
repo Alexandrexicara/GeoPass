@@ -8,7 +8,7 @@ const { evaluateLocationEvent } = require("./authorization");
 const app = express();
 const port = Number(process.env.PORT || 3000);
 
-app.use(cors({ origin: process.env.CORS_ORIGIN || true }));
+app.use(cors({ origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(",").map(value => value.trim()) : true, credentials: true }));
 app.use(express.json({ limit: "32kb" }));
 
 const pool = process.env.DATABASE_URL
