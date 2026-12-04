@@ -34,3 +34,23 @@ GPS é calculado pelo próprio telefone e não pode ser lido diretamente por um 
 ## Desenvolvimento
 
 Consulte `backend/README.md` para iniciar a API.
+
+
+## Carteira, tarifas e pagamentos
+
+- A tarifa é configurada pelo administrador em cada estação; não existe preço global fixo no código.
+- O passageiro escolhe o valor da recarga na página `frontend/carteira.html`.
+- O checkout é criado no Mercado Pago e o saldo só é creditado após webhook com assinatura validada e consulta do pagamento à API oficial.
+- Cada evento de passagem deve enviar `eventId` UUID único. O backend registra a autorização e faz o débito da tarifa em uma única transação, impedindo débito duplicado.
+- Migrations: `database/migrations/004_station_fares_and_wallet_ledger.sql` e `database/migrations/005_customer_payments.sql`.
+
+## Variáveis do Render
+
+Configure no serviço `geopass-9rx1`:
+
+- `MERCADOPAGO_ACCESS_TOKEN`: Access Token do Mercado Pago (somente no backend).
+- `MERCADOPAGO_WEBHOOK_SECRET`: chave secreta de assinatura do webhook do Mercado Pago.
+- `GEOPASS_API_URL=https://geopass-9rx1.onrender.com`.
+- `GEOPASS_FRONTEND_URL=https://geo-pass.netlify.app`.
+
+O webhook público é `https://geopass-9rx1.onrender.com/api/v1/payments/mercadopago/webhook`.
