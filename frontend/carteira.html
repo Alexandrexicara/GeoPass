@@ -66,20 +66,13 @@ let currentPixPurchase="";
 $("pixCheckout").onclick=async()=>{
  const amount=Number($("amount").value),amountCents=Math.round(amount*100);
  if(!Number.isSafeInteger(amountCents)||amountCents<100){$("paymentStatus").textContent="A recarga mínima é R$ 1,00.";return;}
- $("pixCheckout").disabled=true;$("paymentStatus").textContent="Gerando QR Code Pix...";
- $("pixPanel").classList.add("hidden");
+ $("pixCheckout").disabled=true;$("paymentStatus").textContent="Preparando checkout Pix...";
  try{
   const d=await request("/api/v1/payments/mercadopago/pix",{method:"POST",body:JSON.stringify({amountCents,currencyCode:"BRL"})});
   currentPixPurchase=d.purchaseId;
-  $("pixCode").value=d.qrCode||"";
-  if(d.qrCodeBase64){$("pixQr").src="data:image/png;base64,"+d.qrCodeBase64;$("pixQr").classList.remove("hidden");}
-  else $("pixQr").classList.add("hidden");
-  if(d.ticketUrl){$("pixTicket").href=d.ticketUrl;$("pixTicket").classList.remove("hidden");}
-  else $("pixTicket").classList.add("hidden");
-  $("pixPanel").classList.remove("hidden");
-  $("paymentStatus").textContent="Pix gerado. Pague pelo QR Code ou copie o código abaixo.";
- }catch(e){$("paymentStatus").textContent=e.message;}
- finally{$("pixCheckout").disabled=false;}
+  $("paymentStatus").textContent="Checkout Pix preparado. Abrindo o Mercado Pago...";
+  window.location.href=d.checkoutUrl;
+ }catch(e){$("paymentStatus").textContent=e.message;$("pixCheckout").disabled=false;}
 };
 $("copyPix").onclick=async()=>{
  const value=$("pixCode").value;
