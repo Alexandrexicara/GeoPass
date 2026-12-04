@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#39f51b">
+<title>GeoPass | Administração</title>
+<style>
+:root{--neon:#39f51b;--deep:#102d19;--orange:#ff7417;--blue:#2563eb;--muted:#66736a;--line:#e1e9df}
+*{box-sizing:border-box}body{margin:0;background:#eef5eb;color:#17251c;font:14px/1.5 system-ui,-apple-system,Segoe UI,Arial}
+header{background:var(--neon);padding:15px max(16px,calc((100% - 980px)/2));display:flex;justify-content:space-between;align-items:center;gap:12px}.brand{font-size:19px;font-weight:950;color:var(--deep)}.tag{background:var(--deep);color:#caffc3;padding:6px 10px;border-radius:30px;font-size:10px;font-weight:900}
+main{max-width:980px;margin:22px auto;padding:0 14px 32px}.intro{margin:0 0 18px}.intro h1{font-size:27px;line-height:1.15;margin:5px 0;color:var(--deep)}.intro p{margin:0;color:#506251}
+.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:17px;margin:13px 0;box-shadow:0 5px 18px #173a1710}.panel h2{font-size:16px;margin:0 0 13px;color:#218b22}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.field{display:flex;flex-direction:column;gap:5px}.wide{grid-column:1/-1}label{font-size:12px;font-weight:750;color:#34483b}input,select,textarea{width:100%;border:1px solid #cbd8ce;border-radius:10px;padding:12px;background:white;color:#17251c;font:inherit;min-width:0}textarea{min-height:78px;resize:vertical}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}button{border:0;border-radius:10px;padding:12px 15px;background:var(--blue);color:white;font-weight:850;cursor:pointer}.secondary{background:#e9f5e5;color:#1d6524;border:1px solid #cde5c7}.orange{background:var(--orange)}.status{padding:12px;border-radius:10px;background:#f1f6ef;color:#405443;font-size:12px;margin-top:10px;white-space:pre-wrap}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.metric{background:#f2f8ef;border:1px solid #e0eddb;border-radius:12px;padding:13px}.metric strong{display:block;font-size:22px;color:#208d21}.metric span{font-size:11px;color:var(--muted)}.small{font-size:11px;color:var(--muted)}.hidden{display:none!important}
+footer{text-align:center;padding:20px;background:var(--deep);color:#cde4c9;font-size:11px}footer strong{color:var(--neon)}
+@media(max-width:600px){header{padding:13px 15px}.grid{grid-template-columns:1fr}.wide{grid-column:auto}.cards{grid-template-columns:1fr 1fr}.panel{padding:14px}main{margin-top:15px}}
+</style></head>
+<body>
+<header><div class="brand">GeoPass <span style="font-size:12px;font-weight:700">/ ADMIN</span></div><div class="tag">CENTRAL DE CONTROLE</div></header>
+<main>
+<div class="intro"><h1>Painel administrativo</h1><p>Configure estações, infraestrutura de reconhecimento e conexões para os testes do GeoPass.</p></div>
+<section class="panel" id="authPanel"><h2>Acesso administrativo</h2><div class="field"><label for="adminKey">Chave administrativa</label><input id="adminKey" type="password" autocomplete="current-password" placeholder="ADMIN_API_KEY configurada no Render"></div><div class="actions"><button id="connectBtn">Acessar painel</button></div><div class="status" id="authStatus">Informe a chave administrativa para carregar as configurações.</div></section>
+<div id="dashboard" class="hidden">
+<section class="panel"><h2>Visão geral</h2><div class="cards"><div class="metric"><strong id="stationCount">—</strong><span>Estações cadastradas</span></div><div class="metric"><strong id="hardwareCount">—</strong><span>Integrações configuradas</span></div><div class="metric"><strong id="eventCount">—</strong><span>Eventos recentes</span></div></div></section>
+<section class="panel"><h2>1. Cadastro e localização da estação</h2><div class="grid">
+<div class="field"><label for="stationId">Código da estação</label><input id="stationId" placeholder="ex.: estacao-central"></div>
+<div class="field"><label for="stationName">Nome da estação</label><input id="stationName" placeholder="Nome para identificação"></div>
+<div class="field"><label for="stationLat">Latitude</label><input id="stationLat" type="number" step="any" placeholder="-23.550520"></div>
+<div class="field"><label for="stationLon">Longitude</label><input id="stationLon" type="number" step="any" placeholder="-46.633308"></div>
+<div class="field"><label for="stationRadius">Raio de reconhecimento (metros)</label><input id="stationRadius" type="number" min="1" value="50"></div>
+<div class="field"><label for="stationActive">Estado</label><select id="stationActive"><option value="true">Ativa para testes</option><option value="false">Desativada</option></select></div>
+</div><div class="actions"><button id="saveStation">Salvar estação</button><button class="secondary" id="loadStations">Atualizar estações</button></div><div class="status" id="stationStatus">Nenhuma estação carregada.</div></section>
+<section class="panel"><h2>2. Conexão dos equipamentos de reconhecimento</h2><p class="small">Área preparada para configurar o gateway/controlador de reconhecimento local. Os campos salvam os parâmetros; a conexão real depende do equipamento, protocolo e credenciais fornecidos pelo fabricante.</p><div class="grid">
+<div class="field"><label for="hardwareName">Nome do equipamento / gateway</label><input id="hardwareName" placeholder="Ex.: Gateway UWB da estação"></div>
+<div class="field"><label for="hardwareType">Tecnologia</label><select id="hardwareType"><option value="uwb">UWB</option><option value="gps">GPS do dispositivo</option><option value="other">Outro / integração do fabricante</option></select></div>
+<div class="field"><label for="hardwareHost">Endereço IP ou host local</label><input id="hardwareHost" placeholder="Ex.: 192.168.1.50"></div>
+<div class="field"><label for="hardwarePort">Porta</label><input id="hardwarePort" type="number" placeholder="Ex.: 8080"></div>
+<div class="field"><label for="hardwareProtocol">Protocolo</label><select id="hardwareProtocol"><option value="http">HTTP/HTTPS API</option><option value="mqtt">MQTT</option><option value="tcp">TCP</option><option value="vendor">SDK/API do fabricante</option><option value="simulation">Simulação de teste</option></select></div>
+<div class="field"><label for="hardwareStation">Estação vinculada</label><input id="hardwareStation" placeholder="Código da estação"></div>
+<div class="field wide"><label for="hardwareNotes">Identificação, modelo e observações técnicas</label><textarea id="hardwareNotes" placeholder="Fabricante, modelo, versão, protocolo e detalhes do equipamento. Não insira senhas aqui."></textarea></div>
+</div><div class="actions"><button id="saveHardware">Salvar configuração do equipamento</button><button class="secondary" id="loadConfig">Carregar configurações</button></div><div class="status" id="hardwareStatus">Nenhum equipamento configurado.</div></section>
+<section class="panel"><h2>3. Parâmetros do reconhecimento</h2><div class="grid">
+<div class="field"><label for="recognitionMode">Modo de teste</label><select id="recognitionMode"><option value="simulation">Simulação controlada</option><option value="gps">GPS do celular</option><option value="uwb">UWB (quando instalado)</option></select></div>
+<div class="field"><label for="maxAccuracy">Precisão GPS máxima aceita (metros)</label><input id="maxAccuracy" type="number" min="1" value="50"></div>
+<div class="field"><label for="entryScope">Escopo de autorização</label><input id="entryScope" value="Todas as entradas da estação" readonly></div>
+<div class="field"><label for="autoDebit">Débito automático da tarifa</label><select id="autoDebit" disabled><option>Desativado nesta fase de testes</option></select></div>
+</div><div class="actions"><button id="saveParams">Salvar parâmetros</button></div><div class="status" id="paramsStatus">O débito de tarifa e o acionamento de catracas permanecem desativados no MVP.</div></section>
+<section class="panel"><h2>4. Monitoramento de testes</h2><div class="actions"><button class="secondary" id="refreshEvents">Atualizar eventos</button></div><div class="status" id="eventsStatus">Os eventos de autorização aparecerão aqui quando o backend estiver recebendo testes.</div></section>
+</div>
+</main>
+<footer><strong>GEOPASS ADMIN</strong><br>Central de configuração e testes de infraestrutura • Integração com catracas somente em etapa futura.</footer>
+<script>
+const $=id=>document.getElementById(id);let key=sessionStorage.getItem("geopass_admin_key")||"";$("adminKey").value=key;
+async function api(path,options={}){const r=await fetch("/api/v1/admin"+path,{...options,headers:{"Content-Type":"application/json","Authorization":"Bearer "+key,...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Falha na API administrativa ("+r.status+")");return d}
+function show(id,msg){$(id).textContent=msg}
+$("connectBtn").onclick=async()=>{key=$("adminKey").value.trim();if(!key)return show("authStatus","Informe a chave administrativa.");try{await api("/config");sessionStorage.setItem("geopass_admin_key",key);$("dashboard").classList.remove("hidden");show("authStatus","Acesso administrativo validado.");await loadAll()}catch(e){show("authStatus",e.message)}};
+async function loadAll(){await loadConfig();await loadStations();await loadEvents()}
+$("loadConfig").onclick=()=>loadConfig().catch(e=>show("hardwareStatus",e.message));
+async function loadConfig(){const d=await api("/config");const h=d.config.hardware||{};const p=d.config.recognition||{};$("hardwareName").value=h.name||"";$("hardwareType").value=h.type||"uwb";$("hardwareHost").value=h.host||"";$("hardwarePort").value=h.port||"";$("hardwareProtocol").value=h.protocol||"http";$("hardwareStation").value=h.stationId||"";$("hardwareNotes").value=h.notes||"";$("recognitionMode").value=p.mode||"simulation";$("maxAccuracy").value=p.maxAccuracyMeters||50;$("stationCount").textContent=d.stationCount??"—";$("hardwareCount").textContent=h.name?1:0;show("hardwareStatus",h.name?"Configuração carregada. A conectividade física ainda precisa ser validada com o equipamento.":"Nenhum equipamento configurado.");}
+$("saveHardware").onclick=async()=>{try{const d=await api("/config",{method:"PUT",body:JSON.stringify({hardware:{name:$("hardwareName").value,type:$("hardwareType").value,host:$("hardwareHost").value,port:$("hardwarePort").value?Number($("hardwarePort").value):null,protocol:$("hardwareProtocol").value,stationId:$("hardwareStation").value,notes:$("hardwareNotes").value}})});show("hardwareStatus",d.message||"Configuração salva.");$("hardwareCount").textContent=$("hardwareName").value?1:0}catch(e){show("hardwareStatus",e.message)}};
+$("saveParams").onclick=async()=>{try{const d=await api("/config",{method:"PUT",body:JSON.stringify({recognition:{mode:$("recognitionMode").value,maxAccuracyMeters:Number($("maxAccuracy").value)}})});show("paramsStatus",d.message||"Parâmetros salvos. Débito e catracas continuam desativados.")}catch(e){show("paramsStatus",e.message)}};
+$("saveStation").onclick=async()=>{try{const d=await api("/stations",{method:"POST",body:JSON.stringify({id:$("stationId").value.trim(),name:$("stationName").value.trim(),latitude:Number($("stationLat").value),longitude:Number($("stationLon").value),radiusMeters:Number($("stationRadius").value),active:$("stationActive").value==="true"})});show("stationStatus",d.message||"Estação salva.");await loadStations()}catch(e){show("stationStatus",e.message)}};
+$("loadStations").onclick=()=>loadStations().catch(e=>show("stationStatus",e.message));
+async function loadStations(){const d=await api("/stations");$("stationCount").textContent=d.stations.length;show("stationStatus",d.stations.length?d.stations.map(s=>s.id+" • "+s.name+" • raio "+s.radius_meters+"m • "+(s.active?"ativa":"inativa")).join("\n"):"Nenhuma estação cadastrada.");}
+$("refreshEvents").onclick=()=>loadEvents().catch(e=>show("eventsStatus",e.message));
+async function loadEvents(){const d=await api("/events");$("eventCount").textContent=d.events.length;show("eventsStatus",d.events.length?d.events.map(e=>e.created_at+" • "+e.station_name+" • "+e.decision+" • "+e.reason).join("\n"):"Nenhum evento de autorização registrado.");}
+</script></body></html>
