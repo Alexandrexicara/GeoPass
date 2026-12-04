@@ -41,10 +41,10 @@ button{border:0;border-radius:11px;padding:13px 17px;font-weight:850;font-size:1
       <div class="field wide"><label for="password">Senha (mínimo 8 caracteres)</label><input id="password" type="password" minlength="8" autocomplete="new-password" required></div>
     </div></section>
     <section><h2>2. Aparelho que será reconhecido</h2><div class="grid">
-      <div class="field"><label for="manufacturer">Fabricante</label><input id="manufacturer" placeholder="Ex.: Motorola, Samsung, Apple" required></div>
-      <div class="field"><label for="model">Modelo do celular</label><input id="model" placeholder="Ex.: Moto G22, Galaxy A54" required></div>
+      <div class="field wide"><label for="model">Modelo do celular</label><input id="model" autocomplete="off" placeholder="Digite o modelo, ex.: Moto G22" required><span class="hint">Digite o modelo; o fabricante e o sistema serão preenchidos automaticamente quando identificados.</span></div>
+      <div class="field"><label for="manufacturer">Fabricante</label><input id="manufacturer" placeholder="Automático" readonly required></div>
       <div class="field"><label for="platform">Sistema operacional</label><input id="platform" readonly></div>
-      <div class="field"><label for="osVersion">Versão do sistema</label><input id="osVersion" placeholder="Ex.: Android 14 / iOS 18" required></div>
+      <div class="field wide"><label for="osVersion">Versão do sistema</label><input id="osVersion" placeholder="Detectada pelo celular" readonly><span class="hint">Preenchida quando o navegador disponibilizar essa informação.</span></div>
       <div class="field wide"><label for="deviceLabel">Nome para identificar este aparelho</label><input id="deviceLabel" placeholder="Ex.: Meu celular principal"></div>
       <div class="field wide"><span class="hint">Identificador técnico do aparelho</span><input id="deviceId" readonly><span class="hint">Gerado automaticamente e vinculado a este cadastro. Não é IMEI nem número de telefone.</span></div>
     </div></section>
@@ -65,6 +65,37 @@ const $ = (id) => document.getElementById(id);
 const ua = navigator.userAgent;
 const platform = /Android/i.test(ua) ? "Android" : /iPhone|iPad|iPod/i.test(ua) ? "iOS" : navigator.platform || "Desconhecido";
 $("platform").value = platform;
+function osVersionFromBrowser() {
+  const a = ua.match(/Android\\s([0-9.]+)/i);
+  const i = ua.match(/(?:CPU iPhone OS|CPU OS)\\s([0-9_]+)/i);
+  return a ? "Android " + a[1] : i ? "iOS " + i[1].replace(/_/g, ".") : "";
+}
+function brandFromModel(value) {
+  const v = String(value || "").toLowerCase();
+  if (/motorola|moto/.test(v)) return "Motorola";
+  if (/samsung|galaxy/.test(v)) return "Samsung";
+  if (/iphone|ipad|ipod|apple/.test(v)) return "Apple";
+  if (/xiaomi|redmi|poco/.test(v)) return "Xiaomi";
+  if (/realme/.test(v)) return "Realme";
+  if (/oppo/.test(v)) return "OPPO";
+  if (/infinix/.test(v)) return "Infinix";
+  if (/tecno/.test(v)) return "TECNO";
+  if (/pixel/.test(v)) return "Google";
+  return "";
+}
+$("osVersion").value = osVersionFromBrowser();
+$("model").addEventListener("input", () => {
+  const brand = brandFromModel($("model").value);
+  $("manufacturer").value = brand;
+  if (/moto|motorola|galaxy|redmi|poco|xiaomi|infinix|tecno|realme|oppo|pixel/i.test($("model").value)) {
+    $("platform").value = "Android";
+  } else if (/iphone|ipad|ipod|apple/i.test($("model").value)) {
+    $("platform").value = "iOS";
+  } else {
+    $("platform").value = platform;
+  }
+  $("osVersion").value = osVersionFromBrowser();
+});
 let deviceId = localStorage.getItem("geopass_device_id");
 if (!deviceId) { deviceId = crypto.randomUUID(); localStorage.setItem("geopass_device_id", deviceId); }
 $("deviceId").value = deviceId;
