@@ -220,7 +220,7 @@ app.post("/api/v1/location-events", async (req, res) => {
 const crypto = require("crypto");
 async function requireAdmin(req, res, next) {
   const expected = String(process.env.ADMIN_API_KEY || "");
-  const supplied = String(req.headers.authorization || "").replace(/^Bearer\\s+/i, "");
+  const supplied = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
   if (!expected) return res.status(503).json({ error: "Configure ADMIN_API_KEY nas variáveis do Render antes de acessar o painel." });
   const a = Buffer.from(expected);
   const b = Buffer.from(supplied);
