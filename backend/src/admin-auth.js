@@ -1,7 +1,7 @@
 const crypto=require("crypto");
 const COOKIE="geopass_admin_session";
 function readCookie(req){const p=String(req.headers.cookie||"").split(";").map(x=>x.trim()).find(x=>x.startsWith(COOKIE+"="));return p?decodeURIComponent(p.slice(COOKIE.length+1)):"";}
-function cookie(res,value,clear=false){const secure=process.env.NODE_ENV==="production"?"; Secure":"";res.setHeader("Set-Cookie",COOKIE+"="+(value||"")+"; HttpOnly; SameSite=Lax; Path=/; Max-Age="+(clear?"0":"43200")+secure);}
+function cookie(res,value,clear=false){const production=process.env.NODE_ENV==="production";const secure=production?"; Secure":"";const sameSite=production?"None":"Lax";res.setHeader("Set-Cookie",COOKIE+"="+(value||"")+"; HttpOnly; SameSite="+sameSite+"; Path=/; Max-Age="+(clear?"0":"43200")+secure);}
 function newAdminCode(){return "GP-"+crypto.randomBytes(5).toString("hex").toUpperCase();}
 function registerAdminAuth(app,pool,bcrypt){
  app.post("/api/v1/platform/register",async(req,res)=>{
