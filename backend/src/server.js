@@ -21,6 +21,9 @@ const pool = process.env.DATABASE_URL
   : null;
 
 const bcrypt = require("bcryptjs");
+const { registerAdminAuth, requireAdmin, requireCentral } = require("./admin-auth");
+app.locals.geopassPool = pool;
+registerAdminAuth(app, pool, bcrypt);
 
 app.post("/api/v1/register", async (req, res) => {
   if (!pool) return res.status(503).json({ error: "Banco de dados não configurado." });
@@ -217,20 +220,8 @@ app.post("/api/v1/location-events", async (req, res) => {
 });
 
 
-const crypto = require("crypto");
-async function requireAdmin(req, res, next) {
-  const expected = String(process.env.ADMIN_API_KEY || "");
-  const supplied = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
-  if (!expected) return res.status(503).json({ error: "Configure ADMIN_API_KEY nas variáveis do Render antes de acessar o painel." });
-  const a = Buffer.from(expected);
-  const b = Buffer.from(supplied);
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-    return res.status(401).json({ error: "Chave administrativa inválida." });
-  }
-  return next();
-}
 
-app.get("/api/v1/admin/config", requireAdmin, async (_req, res) => {
+app.get("/api/v1/admin/config", requireAdmin, requireCentral, async (_req, res) => {
   if (!pool) return res.status(503).json({ error: "Banco de dados não configurado." });
   try {
     const result = await pool.query("SELECT config_key, config_value FROM geopass_admin_config");
@@ -243,7 +234,7 @@ app.get("/api/v1/admin/config", requireAdmin, async (_req, res) => {
   }
 });
 
-app.put("/api/v1/admin/config", requireAdmin, async (req, res) => {
+app.put("/api/v1/admin/config", requireAdmin, requireCentral, async (req, res) => {
   if (!pool) return res.status(503).json({ error: "Banco de dados não configurado." });
   const allowed = ["hardware", "recognition"];
   const entries = Object.entries(req.body || {}).filter(([key, value]) =>
@@ -270,10 +261,10 @@ app.put("/api/v1/admin/config", requireAdmin, async (req, res) => {
   } finally { client.release(); }
 });
 
-app.get("/api/v1/admin/stations", requireAdmin, async (_req, res) => {
+app.get("/api/v1/admin/stations", requireAdmin, async (req, res) => {
   if (!pool) return res.status(503).json({ error: "Banco de dados não configurado." });
   try {
-    const result = await pool.query("SELECT id, name, latitude, longitude, radius_meters, active FROM stations ORDER BY name");
+    const result = req.admin.role === "central" ? await pool.query("SELECT id, name, latitude, longitude, radius_meters, active FROM stations ORDER BY name") : await pool.query("SELECT id, name, latitude, longitude, radius_meters, active FROM stations WHERE id=ANY($1::text[]) ORDER BY name", [req.admin.stationIds]);
     return res.json({ stations: result.rows });
   } catch (error) {
     console.error("[GeoPass admin] stations read:", error);
@@ -281,7 +272,7 @@ app.get("/api/v1/admin/stations", requireAdmin, async (_req, res) => {
   }
 });
 
-app.post("/api/v1/admin/stations", requireAdmin, async (req, res) => {
+app.post("/api/v1/admin/stations", requireAdmin, requireCentral, async (req, res) => {
   if (!pool) return res.status(503).json({ error: "Banco de dados não configurado." });
   const { id, name, latitude, longitude, radiusMeters, active = true } = req.body || {};
   if (!id || !name || !Number.isFinite(latitude) || !Number.isFinite(longitude) ||
@@ -305,7 +296,7 @@ app.post("/api/v1/admin/stations", requireAdmin, async (req, res) => {
 });
 
 
-app.get("/api/v1/admin/users/search", requireAdmin, async (req, res) => {
+app.get("/api/v1/admin/users/search", requireAdmin, requireCentral, async (req, res) => {
   if (!pool) return res.status(503).json({ error: "Banco de dados não configurado." });
   const term = String(req.query.q || "").trim();
   if (term.length < 3) return res.status(400).json({ error: "Informe CPF, e-mail, telefone ou ID do aparelho (mínimo 3 caracteres)." });
@@ -335,6 +326,7 @@ app.post("/api/v1/admin/manual-releases", requireAdmin, async (req, res) => {
   if (!pool) return res.status(503).json({ error: "Banco de dados não configurado." });
   const { userId, deviceId, stationId, reason } = req.body || {};
   const explanation = String(reason || "").trim();
+  if (req.admin.role === "station_admin" && !req.admin.stationIds.includes(String(stationId))) return res.status(403).json({ error: "Você não tem acesso a esta estação." });
   if (!userId || !deviceId || !stationId || explanation.length < 8) {
     return res.status(400).json({ error: "Selecione usuário, aparelho e estação e informe o motivo da liberação (mínimo 8 caracteres)." });
   }
@@ -362,9 +354,9 @@ app.post("/api/v1/admin/manual-releases", requireAdmin, async (req, res) => {
     const release = await client.query(
       `INSERT INTO geopass_manual_releases
        (user_id, device_id, station_id, reason, balance_verified_cents, expires_at, created_by)
-       VALUES ($1,$2,$3,$4,$5,NOW() + INTERVAL '5 minutes','admin-key')
+       VALUES ($1,$2,$3,$4,$5,NOW() + INTERVAL '5 minutes',$6)
        RETURNING id, expires_at`,
-      [userId, deviceId, stationId, explanation, verifiedBalance]
+      [userId, deviceId, stationId, explanation, verifiedBalance, req.admin.email]
     );
     await client.query("COMMIT");
     return res.status(201).json({
