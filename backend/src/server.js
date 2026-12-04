@@ -20,6 +20,89 @@ const pool = process.env.DATABASE_URL
     })
   : null;
 
+const bcrypt = require("bcryptjs");
+
+app.post("/api/v1/register", async (req, res) => {
+  if (!pool) return res.status(503).json({ error: "Banco de dados não configurado." });
+
+  const {
+    fullName, cpf, email, phone, password, deviceId, deviceLabel,
+    manufacturer, model, platform, osVersion, latitude, longitude,
+    accuracyMeters, locationTimestamp
+  } = req.body || {};
+
+  const digitsCpf = String(cpf || "").replace(/\\D/g, "");
+  const normalizedEmail = String(email || "").trim().toLowerCase();
+
+  if (!fullName || digitsCpf.length !== 11 || !normalizedEmail ||
+      !/^\\S+@\\S+\\.\\S+$/.test(normalizedEmail) ||
+      !phone || String(password || "").length < 8 || !deviceId ||
+      !manufacturer || !model || !platform || !osVersion) {
+    return res.status(400).json({
+      error: "Preencha nome, CPF, e-mail, telefone, senha (mínimo 8 caracteres) e dados do aparelho."
+    });
+  }
+
+  const hasLocation = Number.isFinite(latitude) && Number.isFinite(longitude);
+  if ((latitude !== undefined || longitude !== undefined) && !hasLocation) {
+    return res.status(400).json({ error: "Coordenadas de localização inválidas." });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const passwordHash = await bcrypt.hash(password, 12);
+    const userResult = await client.query(
+      `INSERT INTO users (full_name, cpf, email, phone, password_hash)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id, full_name, email`,
+      [String(fullName).trim(), digitsCpf, normalizedEmail, String(phone).trim(), passwordHash]
+    );
+    const user = userResult.rows[0];
+
+    await client.query(
+      `INSERT INTO devices
+       (id, user_id, device_label, manufacturer, model, platform, os_version, last_ip)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [String(deviceId), user.id, deviceLabel || model, manufacturer, model, platform, osVersion, req.ip]
+    );
+
+    await client.query(
+      "INSERT INTO wallets (user_id, balance_cents) VALUES ($1, 0)",
+      [user.id]
+    );
+
+    if (hasLocation) {
+      await client.query(
+        `INSERT INTO device_location_samples
+         (device_id, latitude, longitude, accuracy_meters, source, captured_at)
+         VALUES ($1, $2, $3, $4, 'gps', COALESCE($5::timestamptz, NOW()))`,
+        [String(deviceId), latitude, longitude,
+         Number.isFinite(accuracyMeters) ? accuracyMeters : null,
+         locationTimestamp || null]
+      );
+    }
+
+    await client.query("COMMIT");
+    return res.status(201).json({
+      ok: true,
+      user: { id: user.id, fullName: user.full_name, email: user.email },
+      device: { id: String(deviceId), linked: true },
+      locationRegistered: hasLocation,
+      message: "Cadastro criado. A carteira começa sem créditos."
+    });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    if (error.code === "23505") {
+      return res.status(409).json({ error: "CPF, e-mail ou aparelho já cadastrado." });
+    }
+    console.error("[GeoPass] registration failed:", error);
+    return res.status(500).json({ error: "Não foi possível concluir o cadastro." });
+  } finally {
+    client.release();
+  }
+});
+
 app.get("/health", (_req, res) => {
   res.json({ ok: true, service: "geopass-api", databaseConfigured: Boolean(pool) });
 });
