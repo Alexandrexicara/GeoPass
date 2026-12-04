@@ -296,7 +296,7 @@ app.post("/api/v1/admin/stations", requireAdmin, requireCentral, async (req, res
 });
 
 
-app.get("/api/v1/admin/users/search", requireAdmin, requireCentral, async (req, res) => {
+app.get("/api/v1/admin/users/search", requireAdmin, async (req, res) => {
   if (!pool) return res.status(503).json({ error: "Banco de dados não configurado." });
   const term = String(req.query.q || "").trim();
   if (term.length < 3) return res.status(400).json({ error: "Informe CPF, e-mail, telefone ou ID do aparelho (mínimo 3 caracteres)." });
@@ -309,11 +309,12 @@ app.get("/api/v1/admin/users/search", requireAdmin, requireCentral, async (req, 
        FROM users u
        LEFT JOIN wallets w ON w.user_id = u.id
        LEFT JOIN devices d ON d.user_id = u.id
-       WHERE u.cpf = $1 OR LOWER(u.email) = LOWER($2)
+       WHERE (u.cpf = $1 OR LOWER(u.email) = LOWER($2)
           OR regexp_replace(COALESCE(u.phone,''), '[^0-9]', '', 'g') = $3
-          OR d.id = $4
+          OR d.id = $4)
+         AND ($5::boolean OR EXISTS (SELECT 1 FROM authorization_events ae WHERE ae.device_id=d.id AND ae.station_id=ANY($6::text[])))
        ORDER BY u.created_at DESC LIMIT 20`,
-      [digits, term, digits, term]
+      [digits, term, digits, term, req.admin.role === "central", req.admin.stationIds]
     );
     return res.json({ users: result.rows });
   } catch (error) {
