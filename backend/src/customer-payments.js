@@ -51,8 +51,8 @@ function registerCustomerPaymentRoutes(app,pool,bcrypt) {
     const amountCents=Number(req.body?.amountCents);
     if(!Number.isSafeInteger(amountCents)||amountCents<100)
       return res.status(400).json({error:"Informe um valor de recarga de pelo menos R$ 1,00."});
-    const apiBase=String(process.env.GEOPASS_API_URL||"").replace(/\\/+$/,"");
-    const frontend=String(process.env.GEOPASS_FRONTEND_URL||"").replace(/\\/+$/,"");
+    const apiBase=String(process.env.GEOPASS_API_URL||"").replace(/\/+$/,"");
+    const frontend=String(process.env.GEOPASS_FRONTEND_URL||"").replace(/\/+$/,"");
     if(!apiBase||!frontend)return res.status(503).json({error:"Configure GEOPASS_API_URL e GEOPASS_FRONTEND_URL no Render."});
     let paymentId;
     try {
