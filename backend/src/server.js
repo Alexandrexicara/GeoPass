@@ -267,7 +267,7 @@ app.put("/api/v1/admin/config", requireAdmin, requireCentral, async (req, res) =
 app.get("/api/v1/admin/stations", requireAdmin, async (req, res) => {
   if (!pool) return res.status(503).json({ error: "Banco de dados não configurado." });
   try {
-    const result = req.admin.role === "central" ? await pool.query("SELECT id, name, latitude, longitude, radius_meters, active FROM stations WHERE organization_id=$1 ORDER BY name", [req.admin.organizationId]) : await pool.query("SELECT id, name, latitude, longitude, radius_meters, active FROM stations WHERE organization_id=$1 AND id=ANY($2::text[]) ORDER BY name", [req.admin.organizationId, req.admin.stationIds]);
+    const result = req.admin.role === "central" ? await pool.query("SELECT id, name, latitude, longitude, radius_meters, active, fare_cents, currency_code FROM stations WHERE organization_id=$1 ORDER BY name", [req.admin.organizationId]) : await pool.query("SELECT id, name, latitude, longitude, radius_meters, active, fare_cents, currency_code FROM stations WHERE organization_id=$1 AND id=ANY($2::text[]) ORDER BY name", [req.admin.organizationId, req.admin.stationIds]);
     return res.json({ stations: result.rows });
   } catch (error) {
     console.error("[GeoPass admin] stations read:", error);
@@ -277,19 +277,20 @@ app.get("/api/v1/admin/stations", requireAdmin, async (req, res) => {
 
 app.post("/api/v1/admin/stations", requireAdmin, requireCentral, async (req, res) => {
   if (!pool) return res.status(503).json({ error: "Banco de dados não configurado." });
-  const { id, name, latitude, longitude, radiusMeters, active = true } = req.body || {};
+  const { id, name, latitude, longitude, radiusMeters, fareCents = 0, currencyCode = "BRL", active = true } = req.body || {};
   if (!id || !name || !Number.isFinite(latitude) || !Number.isFinite(longitude) ||
       latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180 ||
-      !Number.isInteger(radiusMeters) || radiusMeters < 1) {
-    return res.status(400).json({ error: "Informe código, nome, coordenadas válidas e raio em metros." });
+      !Number.isInteger(radiusMeters) || radiusMeters < 1 || !Number.isSafeInteger(fareCents) || fareCents < 0 || !/^[A-Z]{3}$/.test(String(currencyCode).toUpperCase())) {
+    return res.status(400).json({ error: "Informe código, nome, coordenadas, raio, tarifa em centavos e moeda válida." });
   }
   try {
     await pool.query(
-      `INSERT INTO stations (id, name, latitude, longitude, radius_meters, active)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO stations (id, name, latitude, longitude, radius_meters, active, fare_cents, currency_code)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, latitude=EXCLUDED.latitude,
-       longitude=EXCLUDED.longitude, radius_meters=EXCLUDED.radius_meters, active=EXCLUDED.active`,
-      [String(id).trim(), String(name).trim(), latitude, longitude, radiusMeters, Boolean(active)]
+       longitude=EXCLUDED.longitude, radius_meters=EXCLUDED.radius_meters, active=EXCLUDED.active,
+       fare_cents=EXCLUDED.fare_cents, currency_code=EXCLUDED.currency_code`,
+      [String(id).trim(), String(name).trim(), latitude, longitude, radiusMeters, Boolean(active), fareCents, String(currencyCode).toUpperCase()]
     );
     return res.status(201).json({ ok: true, message: "Estação salva com sucesso." });
   } catch (error) {
