@@ -195,6 +195,109 @@ app.post("/api/v1/location-events", async (req, res) => {
   }
 });
 
+
+const crypto = require("crypto");
+async function requireAdmin(req, res, next) {
+  const expected = String(process.env.ADMIN_API_KEY || "");
+  const supplied = String(req.headers.authorization || "").replace(/^Bearer\\s+/i, "");
+  if (!expected) return res.status(503).json({ error: "Configure ADMIN_API_KEY nas variáveis do Render antes de acessar o painel." });
+  const a = Buffer.from(expected);
+  const b = Buffer.from(supplied);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return res.status(401).json({ error: "Chave administrativa inválida." });
+  }
+  return next();
+}
+
+app.get("/api/v1/admin/config", requireAdmin, async (_req, res) => {
+  if (!pool) return res.status(503).json({ error: "Banco de dados não configurado." });
+  try {
+    const result = await pool.query("SELECT config_key, config_value FROM geopass_admin_config");
+    const config = Object.fromEntries(result.rows.map(row => [row.config_key, row.config_value]));
+    const count = await pool.query("SELECT COUNT(*)::int AS count FROM stations");
+    return res.json({ config, stationCount: count.rows[0].count });
+  } catch (error) {
+    console.error("[GeoPass admin] config read:", error);
+    return res.status(500).json({ error: "Não foi possível carregar as configurações. Verifique se a migration 003 foi executada." });
+  }
+});
+
+app.put("/api/v1/admin/config", requireAdmin, async (req, res) => {
+  if (!pool) return res.status(503).json({ error: "Banco de dados não configurado." });
+  const allowed = ["hardware", "recognition"];
+  const entries = Object.entries(req.body || {}).filter(([key, value]) =>
+    allowed.includes(key) && value && typeof value === "object" && !Array.isArray(value)
+  );
+  if (!entries.length) return res.status(400).json({ error: "Nenhuma configuração válida enviada." });
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    for (const [key, value] of entries) {
+      await client.query(
+        `INSERT INTO geopass_admin_config (config_key, config_value, updated_at)
+         VALUES ($1, $2::jsonb, NOW())
+         ON CONFLICT (config_key) DO UPDATE SET config_value = EXCLUDED.config_value, updated_at = NOW()`,
+        [key, JSON.stringify(value)]
+      );
+    }
+    await client.query("COMMIT");
+    return res.json({ ok: true, message: "Configuração administrativa salva no banco de dados." });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    console.error("[GeoPass admin] config write:", error);
+    return res.status(500).json({ error: "Falha ao salvar configuração administrativa." });
+  } finally { client.release(); }
+});
+
+app.get("/api/v1/admin/stations", requireAdmin, async (_req, res) => {
+  if (!pool) return res.status(503).json({ error: "Banco de dados não configurado." });
+  try {
+    const result = await pool.query("SELECT id, name, latitude, longitude, radius_meters, active FROM stations ORDER BY name");
+    return res.json({ stations: result.rows });
+  } catch (error) {
+    console.error("[GeoPass admin] stations read:", error);
+    return res.status(500).json({ error: "Não foi possível listar estações." });
+  }
+});
+
+app.post("/api/v1/admin/stations", requireAdmin, async (req, res) => {
+  if (!pool) return res.status(503).json({ error: "Banco de dados não configurado." });
+  const { id, name, latitude, longitude, radiusMeters, active = true } = req.body || {};
+  if (!id || !name || !Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+      latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180 ||
+      !Number.isInteger(radiusMeters) || radiusMeters < 1) {
+    return res.status(400).json({ error: "Informe código, nome, coordenadas válidas e raio em metros." });
+  }
+  try {
+    await pool.query(
+      `INSERT INTO stations (id, name, latitude, longitude, radius_meters, active)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, latitude=EXCLUDED.latitude,
+       longitude=EXCLUDED.longitude, radius_meters=EXCLUDED.radius_meters, active=EXCLUDED.active`,
+      [String(id).trim(), String(name).trim(), latitude, longitude, radiusMeters, Boolean(active)]
+    );
+    return res.status(201).json({ ok: true, message: "Estação salva com sucesso." });
+  } catch (error) {
+    console.error("[GeoPass admin] station write:", error);
+    return res.status(500).json({ error: "Falha ao salvar estação." });
+  }
+});
+
+app.get("/api/v1/admin/events", requireAdmin, async (_req, res) => {
+  if (!pool) return res.status(503).json({ error: "Banco de dados não configurado." });
+  try {
+    const result = await pool.query(
+      `SELECT e.created_at, s.name AS station_name, e.decision, e.reason
+       FROM authorization_events e JOIN stations s ON s.id=e.station_id
+       ORDER BY e.created_at DESC LIMIT 50`
+    );
+    return res.json({ events: result.rows });
+  } catch (error) {
+    console.error("[GeoPass admin] events read:", error);
+    return res.status(500).json({ error: "Falha ao carregar eventos." });
+  }
+});
+
 app.listen(port, () => {
   console.log(`GeoPass API listening on port ${port}`);
 });
