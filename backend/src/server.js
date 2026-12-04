@@ -110,6 +110,9 @@ app.get("/health", (_req, res) => {
   res.json({ ok: true, service: "geopass-api", databaseConfigured: Boolean(pool) });
 });
 
+const { registerFareRoutes } = require("./fare-routes");
+registerFareRoutes(app, pool, evaluateLocationEvent);
+
 app.post("/api/v1/location-events", async (req, res) => {
   if (!pool) {
     return res.status(503).json({
