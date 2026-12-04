@@ -8,7 +8,7 @@
 *{box-sizing:border-box}body{margin:0;background:#eff6ec;color:#17251c;font:15px/1.5 system-ui,Arial}
 header{background:var(--green);padding:16px max(18px,calc((100% - 650px)/2));display:flex;justify-content:space-between;align-items:center}.brand{font-size:21px;font-weight:950;color:var(--deep)}.tag{background:var(--deep);color:#d3ffd0;padding:6px 10px;border-radius:20px;font-size:10px;font-weight:850}
 main{width:min(100% - 24px,650px);margin:22px auto 35px}.intro h1{font-size:30px;color:var(--deep);margin:0 0 4px}.intro p{color:#506251;margin:0 0 17px}.panel{background:#fff;border:1px solid var(--line);border-radius:17px;padding:20px;margin:13px 0;box-shadow:0 6px 20px #183b1710}.panel h2{font-size:16px;color:#218b22;margin:0 0 13px}.field{display:flex;flex-direction:column;gap:6px;margin:11px 0}label{font-size:12px;font-weight:800;color:#34483b}input{width:100%;border:1px solid #cbd8ce;border-radius:11px;padding:13px;font:inherit;outline:none}input:focus{border-color:#2dba2c;box-shadow:0 0 0 3px #39f51b35}button{border:0;border-radius:11px;background:var(--blue);color:white;font-weight:850;padding:13px 17px;cursor:pointer}.secondary{background:#eaf5e6;color:#1c6726;border:1px solid #cfe5c9}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}.balance{font-size:34px;font-weight:950;color:var(--deep)}.muted{font-size:11px;color:var(--muted)}.status{padding:12px;border-radius:10px;background:#f1f7ef;color:#405443;font-size:12px;white-space:pre-wrap;margin-top:10px}.history-item{padding:11px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px}.history-item:last-child{border:0}.positive{color:#188333;font-weight:900}.negative{color:#b42318;font-weight:900}.hidden{display:none!important}footer{text-align:center;background:var(--deep);color:#cde4c9;padding:20px;font-size:11px}footer strong{color:var(--green)}
-@media(max-width:520px){header{padding:13px 15px}.panel{padding:16px}.intro h1{font-size:26px}}
+.pix-box{margin-top:16px;padding:16px;border:1px solid #b9e8b4;border-radius:13px;background:#f7fff5}.pix-box h3{margin:0 0 7px;color:#176d25}.pix-qr{display:block;width:min(100%,240px);height:auto;margin:14px auto;border:8px solid #fff;border-radius:8px}.pix-box textarea{width:100%;resize:vertical;border:1px solid #cbd8ce;border-radius:10px;padding:11px;font:12px/1.4 ui-monospace,monospace;overflow-wrap:anywhere}.pix-box a{display:inline-block;margin-top:10px;color:#176d25;font-weight:800}@media(max-width:520px){header{padding:13px 15px}.panel{padding:16px}.intro h1{font-size:26px}}
 </style></head>
 <body>
 <header><div class="brand">GeoPass</div><div class="tag">MINHA CARTEIRA</div></header>
@@ -17,7 +17,17 @@ main{width:min(100% - 24px,650px);margin:22px auto 35px}.intro h1{font-size:30px
 <section class="panel" id="loginPanel"><h2>Acessar minha conta</h2><div class="field"><label for="email">E-mail cadastrado</label><input id="email" type="email" autocomplete="username"></div><div class="field"><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password"></div><div class="actions"><button id="login">Entrar</button></div><div class="status" id="loginStatus">Use o e-mail e a senha informados no cadastro GeoPass.</div><p class="muted">Ainda não tem conta? <a href="/">Faça seu cadastro.</a></p></section>
 <div id="walletPanel" class="hidden">
 <section class="panel"><div class="muted">Saldo disponível</div><div class="balance" id="balance">R$ 0,00</div><div class="muted" id="customerName"></div><div class="actions"><button class="secondary" id="refresh">Atualizar saldo</button><button class="secondary" id="logout">Sair</button></div></section>
-<section class="panel"><h2>Adicionar créditos</h2><p class="muted">Escolha o valor da recarga. A tarifa de cada passagem é definida pelo administrador da estação.</p><div class="field"><label for="amount">Valor da recarga (R$)</label><input id="amount" type="number" min="1" step="0.01" value="20.00"></div><div class="actions"><button id="checkout">Continuar para pagamento</button></div><div class="status" id="paymentStatus">O saldo só será atualizado após a confirmação do pagamento pelo Mercado Pago.</div></section>
+<section class="panel"><h2>Adicionar créditos</h2><p class="muted">Escolha o valor da recarga. A tarifa de cada passagem é definida pelo administrador da estação.</p><div class="field"><label for="amount">Valor da recarga (R$)</label><input id="amount" type="number" min="1" step="0.01" value="20.00"></div><div class="actions"><button id="pixCheckout">Pagar com Pix</button><button class="secondary" id="checkout">Outras formas de pagamento</button></div><div class="status" id="paymentStatus">Escolha Pix para gerar QR Code e código Copia e Cola. O saldo só será atualizado após a confirmação do Mercado Pago.</div>
+<div id="pixPanel" class="pix-box hidden">
+ <h3>Pagamento via Pix</h3>
+ <p class="muted">Escaneie o QR Code no aplicativo do seu banco ou copie o código Pix abaixo.</p>
+ <img id="pixQr" alt="QR Code Pix GeoPass" class="pix-qr hidden">
+ <label for="pixCode">Pix Copia e Cola</label>
+ <textarea id="pixCode" readonly rows="4"></textarea>
+ <div class="actions"><button class="secondary" id="copyPix">Copiar código Pix</button><button class="secondary" id="checkPix">Já paguei — verificar</button></div>
+ <p class="muted" id="pixHint">Após pagar, toque em “Já paguei — verificar”. A carteira será atualizada somente após confirmação do Mercado Pago.</p>
+ <a id="pixTicket" class="hidden" target="_blank" rel="noopener">Abrir comprovante / detalhes do Pix</a>
+</div></section>
 <section class="panel"><h2>Histórico da carteira</h2><div id="history" class="muted">Carregando...</div></section>
 </div>
 </main>
@@ -52,6 +62,46 @@ $("login").onclick=async()=>{
 };
 $("refresh").onclick=()=>loadWallet().catch(e=>$("paymentStatus").textContent=e.message);
 $("logout").onclick=()=>{token="";sessionStorage.removeItem("geopass_customer_token");$("walletPanel").classList.add("hidden");$("loginPanel").classList.remove("hidden");};
+let currentPixPurchase="";
+$("pixCheckout").onclick=async()=>{
+ const amount=Number($("amount").value),amountCents=Math.round(amount*100);
+ if(!Number.isSafeInteger(amountCents)||amountCents<100){$("paymentStatus").textContent="A recarga mínima é R$ 1,00.";return;}
+ $("pixCheckout").disabled=true;$("paymentStatus").textContent="Gerando QR Code Pix...";
+ $("pixPanel").classList.add("hidden");
+ try{
+  const d=await request("/api/v1/payments/mercadopago/pix",{method:"POST",body:JSON.stringify({amountCents,currencyCode:"BRL"})});
+  currentPixPurchase=d.purchaseId;
+  $("pixCode").value=d.qrCode||"";
+  if(d.qrCodeBase64){$("pixQr").src="data:image/png;base64,"+d.qrCodeBase64;$("pixQr").classList.remove("hidden");}
+  else $("pixQr").classList.add("hidden");
+  if(d.ticketUrl){$("pixTicket").href=d.ticketUrl;$("pixTicket").classList.remove("hidden");}
+  else $("pixTicket").classList.add("hidden");
+  $("pixPanel").classList.remove("hidden");
+  $("paymentStatus").textContent="Pix gerado. Pague pelo QR Code ou copie o código abaixo.";
+ }catch(e){$("paymentStatus").textContent=e.message;}
+ finally{$("pixCheckout").disabled=false;}
+};
+$("copyPix").onclick=async()=>{
+ const value=$("pixCode").value;
+ if(!value){$("pixHint").textContent="Gere um Pix antes de copiar.";return;}
+ try{await navigator.clipboard.writeText(value);$("pixHint").textContent="Código Pix copiado. Abra o aplicativo do seu banco e escolha Pix Copia e Cola.";}
+ catch(_){$("pixCode").focus();$("pixCode").select();document.execCommand("copy");$("pixHint").textContent="Código selecionado para cópia. Se necessário, use Ctrl+C.";}
+};
+$("checkPix").onclick=async()=>{
+ if(!currentPixPurchase){$("pixHint").textContent="Gere um Pix antes de verificar.";return;}
+ $("checkPix").disabled=true;$("pixHint").textContent="Consultando confirmação...";
+ try{
+  const d=await request("/api/v1/payments/"+encodeURIComponent(currentPixPurchase)+"/status");
+  if(d.status==="APPROVED"){
+   $("pixHint").textContent="Pix confirmado! Seus créditos foram adicionados à carteira.";
+   $("paymentStatus").textContent="Pagamento confirmado pelo Mercado Pago.";
+   await loadWallet();
+  }else{
+   $("pixHint").textContent="Ainda aguardando confirmação do Pix. Situação: "+d.status+". Se você já pagou, aguarde alguns instantes e verifique novamente.";
+  }
+ }catch(e){$("pixHint").textContent=e.message;}
+ finally{$("checkPix").disabled=false;}
+};
 $("checkout").onclick=async()=>{
  const amount=Number($("amount").value),amountCents=Math.round(amount*100);
  if(!Number.isSafeInteger(amountCents)||amountCents<100){$("paymentStatus").textContent="A recarga mínima é R$ 1,00.";return;}
