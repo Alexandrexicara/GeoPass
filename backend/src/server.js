@@ -278,6 +278,29 @@ app.get("/api/v1/admin/stations", requireAdmin, async (req, res) => {
   }
 });
 
+app.put("/api/v1/admin/stations/:stationId/tariff", requireAdmin, async (req, res) => {
+  if (!pool) return res.status(503).json({ error: "Banco de dados não configurado." });
+  const fareCents = Number(req.body?.fareCents);
+  const currencyCode = String(req.body?.currencyCode || "BRL").toUpperCase();
+  if (!Number.isSafeInteger(fareCents) || fareCents < 1 || !/^[A-Z]{3}$/.test(currencyCode)) {
+    return res.status(400).json({ error: "Informe uma tarifa positiva em centavos e uma moeda ISO de 3 letras." });
+  }
+  if (req.admin.role === "station_admin" && !req.admin.stationIds.includes(String(req.params.stationId))) {
+    return res.status(403).json({ error: "Você não tem acesso a esta estação." });
+  }
+  try {
+    const result = await pool.query(
+      "UPDATE stations SET fare_cents=$1, currency_code=$2 WHERE id=$3 AND organization_id=$4 RETURNING id,name,fare_cents,currency_code",
+      [fareCents, currencyCode, req.params.stationId, req.admin.organizationId]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: "Estação não encontrada nesta organização." });
+    return res.json({ ok: true, station: result.rows[0], message: "Tarifa atualizada. O novo valor será aplicado às próximas passagens." });
+  } catch (error) {
+    console.error("[GeoPass admin] tariff update:", error);
+    return res.status(500).json({ error: "Falha ao atualizar tarifa." });
+  }
+});
+
 app.post("/api/v1/admin/stations", requireAdmin, requireCentral, async (req, res) => {
   if (!pool) return res.status(503).json({ error: "Banco de dados não configurado." });
   const { id, name, latitude, longitude, radiusMeters, fareCents = 0, currencyCode = "BRL", active = true } = req.body || {};
