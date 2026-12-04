@@ -3,25 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f26a16">
+<meta name="theme-color" content="#39f51b">
 <title>GeoPass | Cadastro</title>
 <style>
-:root{color-scheme:light;--bg:#f26a16;--panel:#ffffff;--line:#e6e8e4;--muted:#64756a;--green:#2f8f4e;--orange:#f26a16;--blue:#2563eb}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 88% 5%,#ffad63 0,transparent 34%),linear-gradient(135deg,#f26a16 0%,#ff812b 55%,#e95b0b 100%);color:#ffffff;font:15px/1.5 system-ui,Segoe UI,Arial;min-height:100vh}
-main{max-width:900px;margin:38px auto;padding:0 18px 48px}.brand{font-size:13px;letter-spacing:.2em;color:#ffffff;font-weight:950}.intro h1{font-size:clamp(30px,5vw,44px);margin:8px 0}.intro p{color:#fff4eb;max-width:680px;margin:0 0 24px}
-form{background:var(--panel);color:#17251c;border:1px solid #ffffff;border-radius:22px;padding:clamp(18px,4vw,32px);box-shadow:0 24px 75px #0006}
-section{border-top:1px solid var(--line);padding-top:20px;margin-top:22px}section:first-child{border:0;padding:0;margin:0}h2{font-size:17px;margin:0 0 14px;color:var(--green);font-weight:850}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.field{display:flex;flex-direction:column;gap:6px}.wide{grid-column:1/-1}label{font-size:13px;color:#34483b;font-weight:650}input{width:100%;background:#ffffff;border:1px solid #cbd8ce;border-radius:10px;padding:13px;color:#17251c;font:inherit;outline:none}input:focus{border-color:var(--orange);box-shadow:0 0 0 3px #ff74172b}.hint{font-size:12px;color:var(--muted)}
-.location{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#edf3ed;border:1px solid var(--line);padding:14px;border-radius:12px}.location-status{font-size:13px;color:var(--muted);flex:1;min-width:190px}
-button{border:0;border-radius:11px;padding:13px 18px;font-weight:850;font-size:14px;cursor:pointer;transition:filter .15s,transform .15s}button:hover{filter:brightness(1.07);transform:translateY(-1px)}.secondary{background:var(--blue);color:#ffffff;box-shadow:0 5px 14px #2563eb30}.primary{width:100%;background:var(--blue);color:#ffffff;margin-top:20px;box-shadow:0 7px 20px #2563eb40}.primary:disabled{opacity:.65;cursor:wait}.consent{display:flex;gap:10px;align-items:flex-start;margin-top:18px;color:#536459;font-size:12px}.consent input{width:auto;margin-top:3px}
-.notice{margin-top:16px;padding:12px;border-radius:10px;background:#e7efe8;border:1px solid #d4e1d6;color:#34513d;font-size:12px}.result{margin-top:16px;padding:14px;border-radius:10px;display:none;white-space:pre-wrap}.result.ok{display:block;background:#e1f2e5;color:#14532d;border:1px solid #a9d5b2}.result.err{display:block;background:#fee2e2;color:#991b1b;border:1px solid #fecaca}
-@media(max-width:620px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}main{margin-top:24px}}
+:root{color-scheme:light;--green:#39f51b;--green-dark:#123b20;--orange:#ff7417;--blue:#2563eb;--panel:#fff;--line:#e2e9e1;--muted:#66736a}
+*{box-sizing:border-box}
+html{background:#39f51b}
+body{margin:0;min-height:100vh;background:linear-gradient(145deg,#39f51b 0%,#8cff62 48%,#32e817 100%);color:#17251c;font:15px/1.5 system-ui,-apple-system,Segoe UI,Arial}
+.app-header{background:#39f51b;padding:18px max(18px,calc((100% - 620px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand-lockup{display:flex;align-items:center;gap:11px}.brand-mark{width:42px;height:42px;border-radius:14px;background:#123b20;color:#39f51b;display:grid;place-items:center;font-size:21px;font-weight:950;box-shadow:0 5px 14px #123b2030}.brand-name{font-size:18px;line-height:1.1;font-weight:950;letter-spacing:.04em;color:#123b20}.brand-sub{font-size:11px;color:#214b2b;font-weight:650;letter-spacing:.04em}
+.header-tag{background:#123b20;color:#c9ffc0;border-radius:999px;padding:7px 12px;font-size:11px;font-weight:850;white-space:nowrap}
+main{width:min(100% - 28px,620px);margin:18px auto 26px}
+.intro{padding:12px 4px 18px}.eyebrow{display:inline-block;background:#123b20;color:#c9ffc0;border-radius:6px;padding:5px 9px;font-size:10px;font-weight:900;letter-spacing:.12em}.intro h1{font-size:clamp(27px,7vw,36px);line-height:1.12;margin:12px 0 8px;color:#123b20;font-weight:950}.intro p{color:#214b2b;margin:0;max-width:540px;font-size:14px}
+form{background:var(--panel);color:#17251c;border:1px solid #fff;border-radius:22px;padding:clamp(18px,4vw,28px);box-shadow:0 14px 38px #174b2030}
+section{border-top:1px solid var(--line);padding-top:20px;margin-top:22px}section:first-child{border:0;padding:0;margin:0}h2{font-size:16px;margin:0 0 14px;color:#238a25;font-weight:900;display:flex;align-items:center;gap:9px}h2:before{content:"";width:5px;height:19px;border-radius:4px;background:var(--orange)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.field{display:flex;flex-direction:column;gap:6px;min-width:0}.wide{grid-column:1/-1}label{font-size:12px;color:#34483b;font-weight:750}input{width:100%;min-width:0;background:#fff;border:1px solid #cbd8ce;border-radius:11px;padding:13px;color:#17251c;font:inherit;outline:none}input:focus{border-color:#2dba2c;box-shadow:0 0 0 3px #39f51b35}.hint{font-size:11px;color:var(--muted)}
+.location{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#f3faef;border:1px solid #dcebd5;padding:13px;border-radius:13px}.location-status{font-size:12px;color:var(--muted);flex:1;min-width:160px}
+button{border:0;border-radius:11px;padding:13px 17px;font-weight:850;font-size:13px;cursor:pointer;transition:filter .15s,transform .15s}button:hover{filter:brightness(1.06);transform:translateY(-1px)}.secondary{background:var(--blue);color:#fff;box-shadow:0 5px 14px #2563eb30}.primary{width:100%;background:var(--blue);color:#fff;margin-top:20px;padding:16px;box-shadow:0 7px 18px #2563eb35;font-size:14px}.primary:disabled{opacity:.65;cursor:wait}.consent{display:flex;gap:10px;align-items:flex-start;margin-top:18px;color:#536459;font-size:11px}.consent input{width:auto;margin-top:3px;flex:0 0 auto}
+.notice{margin-top:16px;padding:12px;border-radius:11px;background:#f0f8ed;border:1px solid #d9e9d3;color:#34513d;font-size:11px}.result{margin-top:16px;padding:14px;border-radius:10px;display:none;white-space:pre-wrap}.result.ok{display:block;background:#e1f2e5;color:#14532d;border:1px solid #a9d5b2}.result.err{display:block;background:#fee2e2;color:#991b1b;border:1px solid #fecaca}
+.app-footer{background:#123b20;color:#d9f5d6;padding:20px 18px calc(20px + env(safe-area-inset-bottom));text-align:center;font-size:11px}.footer-brand{font-weight:950;letter-spacing:.16em;color:#39f51b;font-size:13px;margin-bottom:4px}.app-footer p{margin:4px 0;color:#c3ddc0}
+@media(max-width:520px){.app-header{padding:14px 16px}.brand-mark{width:38px;height:38px}.brand-name{font-size:16px}main{width:calc(100% - 20px);margin:10px auto 18px}.intro{padding:10px 5px 15px}.grid{grid-template-columns:1fr}.wide{grid-column:auto}form{border-radius:19px;padding:18px 15px}.location{align-items:stretch}.location button{width:100%}.location-status{min-width:100%}}
 </style>
 </head>
 <body>
+<header class="app-header">
+  <div class="brand-lockup"><div class="brand-mark">G</div><div><div class="brand-name">GeoPass</div><div class="brand-sub">MOBILIDADE INTELIGENTE</div></div></div>
+  <div class="header-tag">ÁREA DO PASSAGEIRO</div>
+</header>
 <main>
-  <div class="brand">GEOPASS</div>
-  <div class="intro"><h1>Cadastro do passageiro</h1><p>Cadastre seus dados e vincule o celular que será usado para reconhecimento por localização e consulta da carteira GeoPass.</p></div>
+  <div class="intro"><span class="eyebrow">NOVO CADASTRO</span><h1>Vamos começar?</h1><p>Crie sua conta e vincule seu celular para usar o reconhecimento de localização e a carteira GeoPass.</p></div>
   <form id="signup">
     <section><h2>1. Dados do cliente</h2><div class="grid">
       <div class="field wide"><label for="fullName">Nome completo</label><input id="fullName" autocomplete="name" required></div>
@@ -48,6 +58,7 @@ button{border:0;border-radius:11px;padding:13px 18px;font-weight:850;font-size:1
     <div id="result" class="result" role="status"></div>
   </form>
 </main>
+<footer class="app-footer"><div class="footer-brand">GEOPASS</div><p>Mobilidade inteligente, simples e segura.</p><p>© 2026 GeoPass. Todos os direitos reservados.</p></footer>
 <script>
 const API_BASE = window.GEOPASS_API_URL || "";
 const $ = (id) => document.getElementById(id);
