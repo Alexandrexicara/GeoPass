@@ -154,30 +154,35 @@ app.post("/api/v1/location-events", async (req, res) => {
 
     const wallet = walletResult.rows[0];
     const station = stationResult.rows[0];
-    const releaseResult = await pool.query(
-      `UPDATE geopass_manual_releases
-       SET status = 'USED', used_at = NOW()
-       WHERE id = (
-         SELECT id FROM geopass_manual_releases
-         WHERE device_id = $1 AND station_id = $2 AND status = 'ACTIVE'
-           AND expires_at > NOW()
-         ORDER BY created_at DESC
-         LIMIT 1
-         FOR UPDATE SKIP LOCKED
-       )
-       RETURNING id`,
-      [deviceId, stationId]
-    );
-    const decision = releaseResult.rowCount
-      ? { status: "GREEN", reason: "MANUAL_ADMIN_RELEASE", distanceMeters: null }
-      : evaluateLocationEvent({
-          latitude,
-          longitude,
-          accuracyMeters,
-          source,
-          station,
-          balanceCents: wallet ? Number(wallet.balance_cents) : 0
-        });
+    let decision = evaluateLocationEvent({
+      latitude,
+      longitude,
+      accuracyMeters,
+      source,
+      station,
+      balanceCents: wallet ? Number(wallet.balance_cents) : 0
+    });
+    // An override may resolve only an insufficient-balance false negative.
+    // It must never bypass the station geofence or location-quality checks.
+    if (decision.reason === "INSUFFICIENT_BALANCE") {
+      const releaseResult = await pool.query(
+        `UPDATE geopass_manual_releases
+         SET status = 'USED', used_at = NOW()
+         WHERE id = (
+           SELECT id FROM geopass_manual_releases
+           WHERE device_id = $1 AND station_id = $2 AND status = 'ACTIVE'
+             AND expires_at > NOW()
+           ORDER BY created_at DESC
+           LIMIT 1
+           FOR UPDATE SKIP LOCKED
+         )
+         RETURNING id`,
+        [deviceId, stationId]
+      );
+      if (releaseResult.rowCount) {
+        decision = { status: "GREEN", reason: "MANUAL_ADMIN_RELEASE", distanceMeters: decision.distanceMeters };
+      }
+    }
 
     await pool.query(
       `INSERT INTO authorization_events
@@ -314,7 +319,7 @@ app.get("/api/v1/admin/users/search", requireAdmin, async (req, res) => {
        LEFT JOIN wallets w ON w.user_id = u.id
        LEFT JOIN devices d ON d.user_id = u.id
        WHERE u.cpf = $1 OR LOWER(u.email) = LOWER($2)
-          OR regexp_replace(COALESCE(u.phone,''), '\\D', '', 'g') = $3
+          OR regexp_replace(COALESCE(u.phone,''), '[^0-9]', '', 'g') = $3
           OR d.id = $4
        ORDER BY u.created_at DESC LIMIT 20`,
       [digits, term, digits, term]
