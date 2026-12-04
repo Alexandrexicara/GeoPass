@@ -51,8 +51,9 @@ function registerCustomerPaymentRoutes(app,pool,bcrypt) {
     const amountCents=Number(req.body?.amountCents);
     if(!Number.isSafeInteger(amountCents)||amountCents<100)
       return res.status(400).json({error:"Informe um valor de recarga de pelo menos R$ 1,00."});
-    const apiBase=String(process.env.GEOPASS_API_URL||"").replace(/\/+$/,"");
-    if(!apiBase)return res.status(503).json({error:"Configure GEOPASS_API_URL no Render."});
+    const apiBase=String(process.env.GEOPASS_API_URL||"").replace(/\\/+$/,"");
+    const frontend=String(process.env.GEOPASS_FRONTEND_URL||"").replace(/\\/+$/,"");
+    if(!apiBase||!frontend)return res.status(503).json({error:"Configure GEOPASS_API_URL e GEOPASS_FRONTEND_URL no Render."});
     let paymentId;
     try {
       const created=await pool.query(
@@ -61,42 +62,44 @@ function registerCustomerPaymentRoutes(app,pool,bcrypt) {
       paymentId=created.rows[0].id;
     } catch(error){console.error("[GeoPass Pix create]",error);return res.status(500).json({error:"Não foi possível iniciar a recarga Pix."});}
     try {
-      const response=await fetch("https://api.mercadopago.com/v1/payments",{
-        method:"POST",
-        headers:{
-          "Authorization":"Bearer "+accessToken,
-          "Content-Type":"application/json",
-          "X-Idempotency-Key":String(paymentId)
-        },
-        body:JSON.stringify({
-          transaction_amount:Number((amountCents/100).toFixed(2)),
-          description:"Recarga de créditos GeoPass",
-          payment_method_id:"pix",
-          payer:{email:req.customer.email},
-          external_reference:String(paymentId),
-          notification_url:apiBase+"/api/v1/payments/mercadopago/webhook",
-          metadata:{geopass_payment_id:String(paymentId),geopass_user_id:req.customer.id}
-        })
+      // Checkout Pro usa a mesma integração já utilizada pelo cartão/boleto.
+      // A lista dinâmica exclui todos os métodos exceto Pix e os tipos exceto transferência bancária.
+      const methodsResponse=await fetch("https://api.mercadopago.com/v1/payment_methods",{
+        headers:{"Authorization":"Bearer "+accessToken}
+      });
+      const methodsData=await methodsResponse.json();
+      if(!methodsResponse.ok||!Array.isArray(methodsData))
+        throw new Error("Não foi possível consultar os meios de pagamento do Mercado Pago.");
+      const excludedMethods=methodsData.filter(method=>method.id!=="pix").map(method=>({id:method.id}));
+      const excludedTypes=[...new Set(methodsData.map(method=>method.payment_type_id).filter(type=>type&&type!=="bank_transfer"))].map(id=>({id}));
+      const preference={
+        items:[{id:"geopass-wallet-credit",title:"Recarga GeoPass via Pix",quantity:1,currency_id:"BRL",unit_price:amountCents/100}],
+        external_reference:String(paymentId),
+        notification_url:apiBase+"/api/v1/payments/mercadopago/webhook",
+        back_urls:{success:frontend+"/carteira.html?payment=return&purchase="+paymentId,
+          pending:frontend+"/carteira.html?payment=pending&purchase="+paymentId,
+          failure:frontend+"/carteira.html?payment=failure&purchase="+paymentId},
+        auto_return:"approved",
+        payment_methods:{excluded_payment_methods:excludedMethods,excluded_payment_types:excludedTypes},
+        metadata:{geopass_payment_id:String(paymentId),geopass_user_id:req.customer.id}
+      };
+      const response=await fetch("https://api.mercadopago.com/checkout/preferences",{
+        method:"POST",headers:{"Authorization":"Bearer "+accessToken,"Content-Type":"application/json"},
+        body:JSON.stringify(preference)
       });
       const data=await response.json();
-      if(!response.ok||!data.id||!data.point_of_interaction?.transaction_data?.qr_code){
-        console.error("[GeoPass Mercado Pago Pix]",data);
+      if(!response.ok||!data.init_point){
+        console.error("[GeoPass Mercado Pago Pix Checkout]",data);
         await pool.query("UPDATE geopass_payments SET status='REJECTED',updated_at=NOW() WHERE id=$1",[paymentId]);
-        return res.status(502).json({error:data.message||"Mercado Pago não conseguiu gerar o QR Code Pix."});
+        return res.status(502).json({error:data.message||"Mercado Pago não conseguiu abrir o checkout Pix."});
       }
-      const pix=data.point_of_interaction.transaction_data;
-      await pool.query(
-        "UPDATE geopass_payments SET provider_payment_id=$1,checkout_url=$2,updated_at=NOW() WHERE id=$3",
-        [String(data.id),pix.ticket_url||null,paymentId]);
-      return res.status(201).json({
-        ok:true,purchaseId:paymentId,paymentId:String(data.id),
-        status:data.status||"pending",qrCode:pix.qr_code,
-        qrCodeBase64:pix.qr_code_base64||null,ticketUrl:pix.ticket_url||null
-      });
+      await pool.query("UPDATE geopass_payments SET preference_id=$1,checkout_url=$2,updated_at=NOW() WHERE id=$3",
+        [data.id,data.init_point,paymentId]);
+      return res.status(201).json({ok:true,purchaseId:paymentId,checkoutUrl:data.init_point});
     } catch(error){
-      console.error("[GeoPass Mercado Pago Pix]",error);
+      console.error("[GeoPass Mercado Pago Pix Checkout]",error);
       await pool.query("UPDATE geopass_payments SET status='REJECTED',updated_at=NOW() WHERE id=$1",[paymentId]).catch(()=>{});
-      return res.status(502).json({error:"Falha ao gerar o Pix no Mercado Pago."});
+      return res.status(502).json({error:error.message||"Falha ao abrir o checkout Pix do Mercado Pago."});
     }
   });
 
