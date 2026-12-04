@@ -31,11 +31,11 @@ app.post("/api/v1/register", async (req, res) => {
     accuracyMeters, locationTimestamp
   } = req.body || {};
 
-  const digitsCpf = String(cpf || "").replace(/\\D/g, "");
+  const digitsCpf = String(cpf || "").replace(/\D/g, "");
   const normalizedEmail = String(email || "").trim().toLowerCase();
 
   if (!fullName || digitsCpf.length !== 11 || !normalizedEmail ||
-      !/^\\S+@\\S+\\.\\S+$/.test(normalizedEmail) ||
+      !/^\S+@\S+\.\S+$/.test(normalizedEmail) ||
       !phone || String(password || "").length < 8 || !deviceId ||
       !manufacturer || !model || !platform || !osVersion) {
     return res.status(400).json({
